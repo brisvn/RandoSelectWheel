@@ -6,7 +6,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-button, input { font: inherit; }
+button, input, textarea { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, input:focus-visible, .visually-hidden:focus-visible + * { outline: 3px solid #d78359; outline-offset: 3px; }
 [hidden] { display: none !important; }
@@ -55,6 +55,20 @@ button:focus-visible, input:focus-visible, .visually-hidden:focus-visible + * { 
 .remove-button { border: 0; background: none; color: #758779; font-size: 22px; padding: 2px 5px; }
 .remove-button:hover { color: #b45843; }
 .empty-state { color: #7b8b7e; font-size: 13px; margin: 6px 0; }
+.shared-notice { margin-bottom: 16px; padding: 12px; border-radius: 8px; background: #edf5ec; color: #315541; font-size: 12px; line-height: 1.5; }
+.shared-notice p { margin: 0 0 10px; }
+.shared-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.shared-actions button, .copy-button { border: 1px solid #b9cbb9; background: #fff; color: #315541; border-radius: 6px; padding: 7px 10px; font-size: 12px; font-weight: 700; }
+.share-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid #efede7; }
+.share-button { width: 100%; padding: 11px; border: 1px solid #315541; border-radius: 6px; background: #fff; color: #315541; font-size: 13px; font-weight: 700; }
+.share-button:hover, .shared-actions button:hover, .copy-button:hover { background: #f2f6ee; }
+.share-button:disabled { opacity: .6; cursor: not-allowed; }
+#share-output { margin-top: 12px; }
+#share-output label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; }
+#share-link { display: block; width: 100%; resize: vertical; border: 1px solid #dce1d8; border-radius: 6px; padding: 8px; color: #315541; font-size: 12px; overflow-wrap: anywhere; }
+.copy-button { margin-top: 8px; }
+.share-message { margin: 8px 0 0; font-size: 12px; color: #536959; line-height: 1.5; }
+textarea:focus-visible { outline: 3px solid #d78359; outline-offset: 3px; }
 .result { position: fixed; z-index: 10; bottom: 25px; left: 50%; transform: translateX(-50%); width: min(90%, 420px); background: #294b39; color: white; border-radius: 12px; padding: 17px 45px 17px 22px; box-shadow: 0 12px 40px #19322550; }
 .result span { display: block; font-size: 11px; color: #cfe0cc; font-weight: 700; margin-bottom: 5px; }
 .result strong { display: block; font-family: Georgia, serif; font-size: 24px; font-weight: 400; overflow-wrap: anywhere; }

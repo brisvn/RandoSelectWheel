@@ -16,23 +16,81 @@ const clearButton = $('#clear-button');
 const result = $('#result');
 const choicesPanel = $('#choices-panel');
 const panelToggle = $('#panel-toggle');
+const shareButton = $('#share-button');
+const shareOutput = $('#share-output');
+const shareLink = $('#share-link');
+const shareMessage = $('#share-message');
+const sharedNotice = $('#shared-notice');
 const imageCache = new Map();
+const MAX_SHARE_LENGTH = 32000;
 let choices = [];
 let rotation = 0;
 let spinning = false;
 let selectedImage = null;
+let viewingSharedWheel = false;
+let savedChoices = [];
+let pendingSharedNavigation = false;
 
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-  if (Array.isArray(saved)) choices = saved.filter((item) => item && typeof item.name === 'string' && typeof item.image === 'string');
+  if (Array.isArray(saved)) choices = saved.filter((item) => item && typeof item.name === 'string' && item.name.trim() && typeof item.image === 'string');
 } catch {
   message.textContent = 'Saved choices could not be loaded in this browser.';
 }
+savedChoices = choices;
+
+function readSharedWheel() {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (!hash.has('wheel')) return;
+  try {
+    if (location.href.length > MAX_SHARE_LENGTH) throw new Error();
+    const data = JSON.parse(hash.get('wheel'));
+    if (data.v !== 1 || !Array.isArray(data.c) || !data.c.length || data.c.length > 200) throw new Error();
+    choices = data.c.map((item) => {
+      if (!Array.isArray(item) || item.length !== 2 || typeof item[0] !== 'string' || !item[0].trim() || item[0].length > 60 || typeof item[1] !== 'string' || !/^[A-Za-z0-9_-]*$/.test(item[1])) throw new Error();
+      const base64 = item[1].replace(/-/g, '+').replace(/_/g, '/');
+      return { name: item[0], image: base64 ? `data:image/jpeg;base64,${base64}${'='.repeat((4 - base64.length % 4) % 4)}` : '' };
+    });
+    viewingSharedWheel = true;
+    sharedNotice.hidden = false;
+  } catch {
+    choices = savedChoices;
+    shareMessage.textContent = 'This share link is invalid or too long. Your saved choices are unchanged.';
+  }
+}
+readSharedWheel();
+
+function handleSharedNavigation() {
+  if (spinning) {
+    pendingSharedNavigation = true;
+    return;
+  }
+  pendingSharedNavigation = false;
+  if (!new URLSearchParams(location.hash.slice(1)).has('wheel') && !viewingSharedWheel) return;
+  choices = savedChoices;
+  viewingSharedWheel = false;
+  sharedNotice.hidden = true;
+  shareOutput.hidden = true;
+  shareMessage.textContent = '';
+  result.hidden = true;
+  readSharedWheel();
+  render();
+}
+window.addEventListener('hashchange', handleSharedNavigation);
 
 function saveChoices(next) {
+  if (viewingSharedWheel) {
+    choices = next;
+    shareOutput.hidden = true;
+    shareMessage.textContent = '';
+    return true;
+  }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     choices = next;
+    savedChoices = next;
+    shareOutput.hidden = true;
+    shareMessage.textContent = '';
     return true;
   } catch {
     message.textContent = 'Could not save your choices. Browser storage may be full or unavailable.';
@@ -136,6 +194,7 @@ function render() {
   clearButton.disabled = spinning;
   spinButton.disabled = spinning || choices.length < 2;
   form.querySelector('button').disabled = spinning;
+  shareButton.disabled = spinning || !choices.length;
   $('#wheel-hint').textContent = choices.length < 2 ? 'Add at least two choices to spin.' : '';
   canvas.setAttribute('aria-label', choices.length ? `Wheel with ${choices.length} choices: ${choices.map((choice) => choice.name).join(', ')}` : 'Empty wheel');
   drawWheel();
@@ -169,6 +228,101 @@ function prepareImage(file) {
     image.src = url;
   });
 }
+
+function makeShareImage(source, size, quality) {
+  if (!source) return Promise.resolve('');
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const side = Math.min(image.naturalWidth, image.naturalHeight);
+        const thumbnail = document.createElement('canvas');
+        thumbnail.width = thumbnail.height = size;
+        const context = thumbnail.getContext('2d');
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, size, size);
+        context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+        const jpeg = thumbnail.toDataURL('image/jpeg', quality);
+        if (!jpeg.startsWith('data:image/jpeg;base64,')) throw new Error();
+        resolve(jpeg.slice('data:image/jpeg;base64,'.length).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+      } catch {
+        reject(new Error('Could not prepare an image for sharing.'));
+      }
+    };
+    image.onerror = () => reject(new Error('Could not open an image for sharing.'));
+    image.src = source;
+  });
+}
+
+shareButton.addEventListener('click', async () => {
+  if (spinning || !choices.length) return;
+  spinning = true;
+  render();
+  shareOutput.hidden = true;
+  shareMessage.textContent = 'Preparing link…';
+  try {
+    if (!['http:', 'https:'].includes(location.protocol)) throw new Error('Open the hosted website to create a shareable link.');
+    if (choices.length > 200) throw new Error('Share links support up to 200 choices.');
+    const base = new URL(location.href);
+    base.hash = '';
+    let url = '';
+    for (const [size, quality] of [[96, 0.65], [72, 0.5], [48, 0.4]]) {
+      const entries = await Promise.all(choices.map(async (choice) => [choice.name, await makeShareImage(choice.image, size, quality)]));
+      base.hash = new URLSearchParams({ wheel: JSON.stringify({ v: 1, c: entries }) }).toString();
+      url = base.href;
+      if (url.length <= MAX_SHARE_LENGTH) break;
+    }
+    if (url.length > MAX_SHARE_LENGTH) throw new Error('This wheel is too large for a share link. Try fewer choices or images.');
+    shareLink.value = url;
+    shareOutput.hidden = false;
+    shareMessage.textContent = 'Anyone with this link can see the names and images. Some messaging apps may not support long links.';
+    shareLink.focus();
+    shareLink.select();
+  } catch (error) {
+    shareMessage.textContent = error.message || 'Could not create a share link.';
+  } finally {
+    spinning = false;
+    if (pendingSharedNavigation) handleSharedNavigation();
+    render();
+  }
+});
+
+$('#copy-link').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(shareLink.value);
+    shareMessage.textContent = 'Link copied. Anyone with it can see these choices and images.';
+  } catch {
+    shareLink.focus();
+    shareLink.select();
+    shareMessage.textContent = 'Copy the selected link manually. Anyone with it can see these choices and images.';
+  }
+});
+
+$('#save-shared').addEventListener('click', () => {
+  if (spinning) return;
+  if (savedChoices.length && !window.confirm('Replace your saved choices with this shared wheel?')) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(choices));
+    savedChoices = choices;
+    viewingSharedWheel = false;
+    sharedNotice.hidden = true;
+    history.replaceState(null, '', location.pathname + location.search);
+    shareMessage.textContent = 'Wheel saved in this browser.';
+  } catch {
+    shareMessage.textContent = 'Could not save this wheel. Browser storage may be full or unavailable.';
+  }
+});
+$('#restore-saved').addEventListener('click', () => {
+  if (spinning) return;
+  choices = savedChoices;
+  viewingSharedWheel = false;
+  sharedNotice.hidden = true;
+  shareOutput.hidden = true;
+  shareMessage.textContent = '';
+  result.hidden = true;
+  history.replaceState(null, '', location.pathname + location.search);
+  render();
+});
 
 imageInput.addEventListener('change', () => {
   selectedImage = imageInput.files[0] || null;
@@ -218,6 +372,7 @@ form.addEventListener('submit', async (event) => {
     message.textContent = error.message;
   } finally {
     spinning = false;
+    if (pendingSharedNavigation) handleSharedNavigation();
     render();
   }
 });
@@ -246,6 +401,7 @@ spinButton.addEventListener('click', () => {
     spinning = false;
     $('#result-name').textContent = choices[winner].name;
     result.hidden = false;
+    if (pendingSharedNavigation) handleSharedNavigation();
     render();
   }, duration);
 });
