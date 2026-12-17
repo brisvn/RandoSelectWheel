@@ -15,4 +15,4 @@
 - [x] Check JavaScript syntax and workspace diagnostics.
 - [x] Document usage and GitHub Pages publishing in README.md.
 - [x] Add a GitHub Actions Pages deployment workflow.
-- [ ] Publish to GitHub and confirm the live Pages URL.
+- [x] Publish to GitHub and confirm the live Pages URL: https://brisvn.github.io/RandoSelectWheel/.
