@@ -4,7 +4,7 @@ A small, responsive spin-the-wheel app. Add choices with optional photos, spin t
 
 ## Use it
 
-Open `index.html` in a browser. Add a name, optionally choose a photo, and select **Add to wheel**. Add at least two choices to spin. Remove individual choices or clear the lineup when you like.
+Open `index.html` in a browser. Add a name, optionally choose an image or paste one with Ctrl+V (⌘V on Mac), and select **Add to wheel**. Add at least two choices to spin. Remove individual choices or clear the lineup when you like. Select **Hide choices** to expand the wheel to fill the window; select **Show choices** to bring the editor back.
 
 Choices and image thumbnails are saved in this browser's local storage. They are not uploaded or shared. To move your lineup to another device, you will need to add the choices again there.
 

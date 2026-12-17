@@ -14,10 +14,13 @@ const message = $('#form-message');
 const spinButton = $('#spin-button');
 const clearButton = $('#clear-button');
 const result = $('#result');
+const choicesPanel = $('#choices-panel');
+const panelToggle = $('#panel-toggle');
 const imageCache = new Map();
 let choices = [];
 let rotation = 0;
 let spinning = false;
+let selectedImage = null;
 
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
@@ -133,7 +136,7 @@ function render() {
   clearButton.disabled = spinning;
   spinButton.disabled = spinning || choices.length < 2;
   form.querySelector('button').disabled = spinning;
-  $('#wheel-hint').textContent = choices.length < 2 ? 'Add at least two choices to get spinning.' : 'Ready when you are. Give that wheel a spin!';
+  $('#wheel-hint').textContent = choices.length < 2 ? 'Add at least two choices to spin.' : '';
   canvas.setAttribute('aria-label', choices.length ? `Wheel with ${choices.length} choices: ${choices.map((choice) => choice.name).join(', ')}` : 'Empty wheel');
   drawWheel();
 }
@@ -168,7 +171,26 @@ function prepareImage(file) {
 }
 
 imageInput.addEventListener('change', () => {
-  $('#file-name').textContent = imageInput.files[0]?.name || 'No image chosen';
+  selectedImage = imageInput.files[0] || null;
+  $('#file-name').textContent = selectedImage?.name || 'No image chosen';
+  message.textContent = '';
+});
+document.addEventListener('paste', (event) => {
+  if (choicesPanel.hidden || spinning) return;
+  const imageItem = Array.from(event.clipboardData?.items || []).find((item) => item.type.startsWith('image/'));
+  const image = imageItem?.getAsFile();
+  if (!image) return;
+  event.preventDefault();
+  selectedImage = image;
+  imageInput.value = '';
+  $('#file-name').textContent = 'Pasted image ready';
+  message.textContent = '';
+});
+panelToggle.addEventListener('click', () => {
+  choicesPanel.hidden = !choicesPanel.hidden;
+  document.body.classList.toggle('panel-hidden', choicesPanel.hidden);
+  panelToggle.setAttribute('aria-expanded', String(!choicesPanel.hidden));
+  panelToggle.textContent = choicesPanel.hidden ? 'Show choices' : 'Hide choices';
 });
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -183,9 +205,10 @@ form.addEventListener('submit', async (event) => {
   spinning = true;
   render();
   try {
-    const image = await prepareImage(imageInput.files[0]);
+    const image = await prepareImage(selectedImage);
     if (saveChoices([...choices, { name, image }])) {
       form.reset();
+      selectedImage = null;
       $('#file-name').textContent = 'No image chosen';
       result.hidden = true;
       nameInput.focus();
