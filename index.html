@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6f1">
+  <meta name="description" content="Make a colorful wheel with your own names and pictures.">
+  <title>Pick & Spin — your choices, a little more fun</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Pick and Spin home"><span class="brand-mark" aria-hidden="true">✳</span><span>pick<span class="brand-amp">&</span>spin<span class="brand-dot">.</span></span></a>
+    <span class="top-note"><span class="status-dot"></span> MADE FOR THE INDECISIVE</span>
+  </header>
+  <main class="page">
+    <section class="intro" aria-labelledby="page-title">
+      <div><p class="eyebrow"><span class="sparkle">✳</span> A LITTLE HELP DECIDING</p><h1 id="page-title">Give it a <em>spin.</em></h1><p class="intro-copy">Big decisions, little decisions, just-for-fun decisions.<br class="desktop-break"> Add your choices and let the wheel do its thing.</p></div>
+      <div class="intro-stamp" aria-hidden="true"><span>GOOD THINGS</span><strong>✳</strong><span>ARE AROUND</span></div>
+    </section>
+    <div class="workspace">
+      <section class="wheel-card" aria-labelledby="wheel-heading">
+        <div class="card-heading"><div><p class="section-kicker">THE FUN PART</p><h2 id="wheel-heading">The wheel <span>✦</span></h2></div><span class="ready-pill"><span></span> READY TO ROLL</span></div>
+        <div class="wheel-stage">
+          <div class="wheel-halo">
+            <div class="wheel-pointer" aria-hidden="true"></div>
+            <div class="wheel-rotator" id="wheel-rotator"><canvas id="wheel" width="1000" height="1000" role="img" aria-label="Wheel of choices"></canvas></div>
+            <button type="button" class="spin-button" id="spin-button" disabled aria-label="Spin the wheel"><span>SPIN</span><small>↗</small></button>
+          </div>
+        </div>
+        <div class="wheel-footer"><span class="footer-star">✳</span><p id="wheel-hint">Add at least two choices to get spinning.</p><span class="footer-star">✳</span></div>
+      </section>
+      <aside class="choices-card" aria-labelledby="choices-heading">
+        <div class="card-heading choices-heading"><div><p class="section-kicker">MAKE IT YOURS</p><h2 id="choices-heading">Your choices <span>✦</span></h2></div><span id="choice-count" class="count-badge">0</span></div>
+        <p class="card-description">Add a name and a photo for each slice of your wheel.</p>
+        <form id="choice-form" class="choice-form">
+          <label for="choice-name">NAME</label>
+          <input id="choice-name" name="name" type="text" placeholder="e.g. Pizza night" maxlength="60" required autocomplete="off">
+          <label for="choice-image">PHOTO <span>OPTIONAL</span></label>
+          <div class="upload-row"><label class="upload-button" for="choice-image"><span aria-hidden="true">＋</span> Choose image</label><span id="file-name" class="file-name">No image chosen</span></div>
+          <input id="choice-image" name="image" class="visually-hidden" type="file" accept="image/*">
+          <button class="add-button" type="submit"><span>Add to wheel</span><span aria-hidden="true">↗</span></button>
+          <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
+        </form>
+        <div class="list-heading"><span>THE LINEUP</span><button type="button" id="clear-button" class="clear-button" hidden>Clear all</button></div>
+        <ul id="choice-list" class="choice-list" aria-label="Choices"></ul>
+        <div id="empty-state" class="empty-state"><span aria-hidden="true">✳</span><p>Your wheel is a blank canvas.<br><strong>Let's add something!</strong></p></div>
+        <p class="privacy-note"><span aria-hidden="true">♡</span> Your choices stay in this browser.</p>
+      </aside>
+    </div>
+    <footer class="page-footer"><span>MADE FOR THE MOMENTS YOU CAN'T DECIDE</span><span>LET THE GOOD TIMES ROLL <b>✳</b></span></footer>
+  </main>
+  <div id="result" class="result" role="status" aria-live="polite" hidden><span>THE WHEEL HAS SPOKEN</span><strong id="result-name"></strong><button type="button" id="result-close" aria-label="Dismiss result">×</button></div>
+</body>
+</html>
