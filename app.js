@@ -23,6 +23,8 @@ const shareMessage = $('#share-message');
 const sharedNotice = $('#shared-notice');
 const imageCache = new Map();
 const MAX_SHARE_LENGTH = 32000;
+const MAX_REMOTE_PAYLOAD = 380000;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 let choices = [];
 let rotation = 0;
 let spinning = false;
@@ -39,18 +41,22 @@ try {
 }
 savedChoices = choices;
 
+function parseSharedWheel(data) {
+  if (!data || data.v !== 1 || !Array.isArray(data.c) || !data.c.length || data.c.length > 200) throw new Error();
+  return data.c.map((item) => {
+    if (!Array.isArray(item) || item.length !== 2 || typeof item[0] !== 'string' || !item[0].trim() || item[0].length > 60 || typeof item[1] !== 'string' || !/^[A-Za-z0-9_-]*$/.test(item[1])) throw new Error();
+    const base64 = item[1].replace(/-/g, '+').replace(/_/g, '/');
+    return { name: item[0], image: base64 ? `data:image/jpeg;base64,${base64}${'='.repeat((4 - base64.length % 4) % 4)}` : '' };
+  });
+}
+
 function readSharedWheel() {
   const hash = new URLSearchParams(location.hash.slice(1));
   if (!hash.has('wheel')) return;
   try {
     if (location.href.length > MAX_SHARE_LENGTH) throw new Error();
     const data = JSON.parse(hash.get('wheel'));
-    if (data.v !== 1 || !Array.isArray(data.c) || !data.c.length || data.c.length > 200) throw new Error();
-    choices = data.c.map((item) => {
-      if (!Array.isArray(item) || item.length !== 2 || typeof item[0] !== 'string' || !item[0].trim() || item[0].length > 60 || typeof item[1] !== 'string' || !/^[A-Za-z0-9_-]*$/.test(item[1])) throw new Error();
-      const base64 = item[1].replace(/-/g, '+').replace(/_/g, '/');
-      return { name: item[0], image: base64 ? `data:image/jpeg;base64,${base64}${'='.repeat((4 - base64.length % 4) % 4)}` : '' };
-    });
+    choices = parseSharedWheel(data);
     viewingSharedWheel = true;
     sharedNotice.hidden = false;
   } catch {
@@ -60,21 +66,61 @@ function readSharedWheel() {
 }
 readSharedWheel();
 
-function handleSharedNavigation() {
+function shareConfigured() {
+  return typeof SHARE_CONFIG !== 'undefined' && /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(SHARE_CONFIG.url) && SHARE_CONFIG.publishableKey.startsWith('sb_publishable_');
+}
+$('#share-privacy').hidden = !shareConfigured();
+
+async function shareRequest(method, body) {
+  if (!shareConfigured()) throw new Error('Short links are not configured on this site yet.');
+  const response = await fetch(`${SHARE_CONFIG.url}/rest/v1/rpc/${method}`, {
+    method: 'POST',
+    headers: { apikey: SHARE_CONFIG.publishableKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) throw new Error('The sharing service is unavailable. Please try again later.');
+  return response.json();
+}
+
+async function handleSharedNavigation() {
   if (spinning) {
     pendingSharedNavigation = true;
     return;
   }
   pendingSharedNavigation = false;
-  if (!new URLSearchParams(location.hash.slice(1)).has('wheel') && !viewingSharedWheel) return;
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (!hash.has('wheel') && !hash.has('share') && !viewingSharedWheel) return;
   choices = savedChoices;
   viewingSharedWheel = false;
   sharedNotice.hidden = true;
   shareOutput.hidden = true;
   shareMessage.textContent = '';
   result.hidden = true;
-  readSharedWheel();
+  if (!hash.has('share')) {
+    readSharedWheel();
+    render();
+    return;
+  }
+  spinning = true;
+  shareMessage.textContent = 'Loading shared wheel…';
   render();
+  try {
+    const id = hash.get('share');
+    if (!UUID_PATTERN.test(id)) throw new Error('This share link is invalid.');
+    const data = await shareRequest('get_shared_wheel', { wheel_id: id });
+    if (location.hash !== `#${hash.toString()}`) return;
+    if (!data) throw new Error('This shared wheel was not found.');
+    choices = parseSharedWheel(data);
+    viewingSharedWheel = true;
+    sharedNotice.hidden = false;
+    shareMessage.textContent = '';
+  } catch (error) {
+    if (location.hash === `#${hash.toString()}`) shareMessage.textContent = error.message || 'This shared wheel could not be loaded.';
+  } finally {
+    spinning = false;
+    if (pendingSharedNavigation) handleSharedNavigation();
+    render();
+  }
 }
 window.addEventListener('hashchange', handleSharedNavigation);
 
@@ -266,16 +312,26 @@ shareButton.addEventListener('click', async () => {
     const base = new URL(location.href);
     base.hash = '';
     let url = '';
-    for (const [size, quality] of [[96, 0.65], [72, 0.5], [48, 0.4]]) {
+    for (const [size, quality] of (shareConfigured() ? [[160, 0.7], [96, 0.6], [48, 0.4]] : [[96, 0.65], [72, 0.5], [48, 0.4]])) {
       const entries = await Promise.all(choices.map(async (choice) => [choice.name, await makeShareImage(choice.image, size, quality)]));
-      base.hash = new URLSearchParams({ wheel: JSON.stringify({ v: 1, c: entries }) }).toString();
-      url = base.href;
-      if (url.length <= MAX_SHARE_LENGTH) break;
+      const payload = { v: 1, c: entries };
+      if (shareConfigured()) {
+        if (new TextEncoder().encode(JSON.stringify(payload)).length > MAX_REMOTE_PAYLOAD) continue;
+        const id = await shareRequest('create_shared_wheel', { wheel_data: payload });
+        if (typeof id !== 'string' || !UUID_PATTERN.test(id)) throw new Error('The sharing service returned an invalid link.');
+        base.hash = new URLSearchParams({ share: id }).toString();
+        url = base.href;
+        break;
+      } else {
+        base.hash = new URLSearchParams({ wheel: JSON.stringify(payload) }).toString();
+        url = base.href;
+        if (url.length <= MAX_SHARE_LENGTH) break;
+      }
     }
-    if (url.length > MAX_SHARE_LENGTH) throw new Error('This wheel is too large for a share link. Try fewer choices or images.');
+    if (!url || url.length > MAX_SHARE_LENGTH) throw new Error('This wheel is too large for a share link. Try fewer choices or images.');
     shareLink.value = url;
     shareOutput.hidden = false;
-    shareMessage.textContent = 'Anyone with this link can see the names and images. Some messaging apps may not support long links.';
+    shareMessage.textContent = shareConfigured() ? 'Names and images are stored online. Anyone with this link can see them.' : 'Anyone with this link can see the names and images. Some messaging apps may not support long links.';
     shareLink.focus();
     shareLink.select();
   } catch (error) {
@@ -406,3 +462,4 @@ spinButton.addEventListener('click', () => {
   }, duration);
 });
 render();
+if (new URLSearchParams(location.hash.slice(1)).has('share')) handleSharedNavigation();

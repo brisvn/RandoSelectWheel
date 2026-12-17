@@ -7,7 +7,8 @@
   <meta name="description" content="Make a colorful wheel with your own names and pictures.">
   <title>Pick & Spin — your choices, a little more fun</title>
   <link rel="stylesheet" href="styles.css?v=3">
-  <script src="app.js?v=3" defer></script>
+  <script src="share-config.js?v=1" defer></script>
+  <script src="app.js?v=4" defer></script>
 </head>
 <body>
   <main class="page">
@@ -43,6 +44,7 @@
         <ul id="choice-list" class="choice-list" aria-label="Choices"></ul>
         <p id="empty-state" class="empty-state">No choices yet.</p>
         <div class="share-section">
+          <p id="share-privacy" class="share-message" hidden>Creating a link uploads these names and images to the sharing service. Anyone with the link can see them.</p>
           <button type="button" id="share-button" class="share-button">Create share link</button>
           <div id="share-output" hidden>
             <label for="share-link">Share this link</label>

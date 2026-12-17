@@ -3,7 +3,7 @@
 ## Project
 - Pick & Spin is a static, client-side wheel app built with plain HTML, CSS, and JavaScript.
 - Keep it dependency-free and compatible with GitHub Pages; there is no build step or server.
-- Choice names and compressed image thumbnails are persisted in the browser's local storage. Do not send user data to a server.
+- Choice names and compressed image thumbnails are persisted in browser local storage. When a user explicitly creates a short share link, choices and thumbnails may be uploaded to the configured Supabase project; disclose this in the interface. Never expose secret or service-role credentials.
 - Keep the interface responsive and accessible. Respect reduced-motion preferences.
 - The GitHub Actions Pages workflow deploys the repository root when changes are pushed to `main`.
 
